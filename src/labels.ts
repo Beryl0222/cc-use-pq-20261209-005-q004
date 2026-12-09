@@ -17,8 +17,9 @@ function cardHeading(label:string,locale:string){
 type Card=ReturnType<typeof sealCards>["cards"][number];
 
 function cardLine(card:Card){
+  const originLine=escape(card.origin)+(card.code&&card.code!==card.origin?" · 简码 "+escape(card.code):"");
   return '<article id="'+escape([card.booth,card.source,card.lot].join("-"))+'">'+
-    '<h2>'+escape(card.title??"")+'</h2><p>'+escape(card.origin)+'</p><p>'+
+    '<h2>'+escape(card.title??"")+'</h2><p>'+originLine+'</p><p>'+
     escape(card.booth)+' · '+String(card.grams)+' g</p></article>';
 }
 

@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto";
-import { type Packet,type Sample,type Notice,type Located,type Provenance } from "./declaration.js";
+import { type Packet,type Sample,type Notice,type Located,type Provenance,type NameArrival,type Clarification } from "./declaration.js";
 import { Scope } from "./scope.js";
 import { need,type Range } from "./wire.js";
 import { order } from "./fields.js";
+import { NameBook } from "./names.js";
 
 export interface Accepted {
   source:string;
@@ -49,6 +50,7 @@ export class Ledger {
   private readonly sequence=new Map<string,{version:number;date:string}>();
   private history:Receipt[]=[];
   private latestDate="";
+  private nameBook=new NameBook();
 
   constructor(readonly scope:Scope) {}
 
@@ -56,6 +58,17 @@ export class Ledger {
   records(){ return [...this.history]; }
   total(booth:string){ return this.current.booths.get(booth)??0; }
   get(source:string,booth:string,lot:string){ return this.current.items.get(lotKey(source,booth,lot)); }
+  names(){ return this.nameBook.all(); }
+  nameBookView(){ return this.nameBook; }
+  titleSupplement(source:string,code:string,locale:string,date:string){
+    return this.nameBook.effective(source,code,locale,date);
+  }
+  nameBlocker(source:string,code:string,locale:string,date:string){
+    return this.nameBook.blocking(source,code,locale,date);
+  }
+  namesForItem(row:Accepted){
+    return this.nameBook.forItem(row.source,row.value.origin);
+  }
 
   private insert(draft:State,packet:Packet,row:Located<Sample>){
     const batch=packet.start.value;
@@ -63,10 +76,10 @@ export class Ledger {
     const at=proof.range.from;
     const key=lotKey(batch.source,value.booth,value.lot);
     need(!draft.items.has(key)&&!this.current.items.has(key),"lot_used",at,"同机构展位的批号已经登记");
-    const {boothInfo,permission}=this.scope.validate(value,batch,at);
+    const {boothInfo,permission,resolved}=this.scope.validate(value,batch,at);
     const booth=(draft.booths.get(value.booth)??this.total(value.booth))+value.grams;
     need(booth<=boothInfo.maximum,"booth_capacity",at,"展位同时展样重量超过限额");
-    const authorization=permitKey(batch.source,value.booth,value.origin);
+    const authorization=permitKey(batch.source,value.booth,resolved.origin);
     const grams=(draft.permit.get(authorization)??this.current.permit.get(authorization)??0)+value.grams;
     need(grams<=permission.maximum,"permit_capacity",at,"机构在此展位的产区样品超过限额");
     draft.booths.set(value.booth,booth);
@@ -82,7 +95,8 @@ export class Ledger {
     const before=draft.items.get(key)??this.current.items.get(key);
     need(before&&!before.withdrawal,"lot_state",at,"找不到由本机构登记且仍展示的批号");
     need(before.when<=batch.at,"withdraw_order",at,"撤样日期早于登记");
-    const auth=permitKey(before.source,value.booth,before.value.origin);
+    const resolved=this.scope.resolveCode(before.source,before.value.origin);
+    const auth=permitKey(before.source,value.booth,resolved?.origin??before.value.origin);
     const weight=before.value.grams;
     draft.booths.set(value.booth,(draft.booths.get(value.booth)??this.total(value.booth))-weight);
     draft.permit.set(auth,(draft.permit.get(auth)??this.current.permit.get(auth)??0)-weight);
@@ -109,9 +123,12 @@ export class Ledger {
     need(this.latestDate<=date,"calendar_order",at,"接收批次日期早于上一份已确认来件");
     if(packet.end.value.type==="seal"){
       const draft=state();
+      const nameDraft=this.nameBook.clone();
       for(const row of packet.records){
         if(row.value.type==="sample") this.insert(draft,packet,row as Located<Sample>);
-        else this.withdraw(draft,packet,row as Located<Notice>);
+        else if(row.value.type==="withdraw") this.withdraw(draft,packet,row as Located<Notice>);
+        else if(row.value.type==="name") nameDraft.addArrival(row as Located<NameArrival>,packet.start.value,this.scope);
+        else if(row.value.type==="clarify") nameDraft.addClarification(row as Located<Clarification>,packet.start.value);
       }
       let newItems=0;
       for(const key of draft.items.keys()) if(!this.current.items.has(key)) newItems++;
@@ -119,6 +136,7 @@ export class Ledger {
       for(const [key,value] of draft.items) this.current.items.set(key,value);
       for(const [key,value] of draft.booths) this.current.booths.set(key,value);
       for(const [key,value] of draft.permit) this.current.permit.set(key,value);
+      this.nameBook=nameDraft;
     }
     this.latestDate=date;
     this.sequence.set(source,{version,date});

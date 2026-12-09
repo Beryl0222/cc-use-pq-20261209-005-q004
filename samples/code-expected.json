@@ -1,0 +1,33 @@
+{
+  "name": "CodeReceiving",
+  "entries": [
+    {
+      "source": "OrgA",
+      "batch": "CodeOpen",
+      "version": 1,
+      "date": "2026-12-04",
+      "status": "accepted"
+    },
+    {
+      "source": "OrgB",
+      "batch": "CodeGuest",
+      "version": 1,
+      "date": "2026-12-05",
+      "status": "accepted"
+    },
+    {
+      "source": "OrgA",
+      "batch": "Names1",
+      "version": 2,
+      "date": "2026-12-08",
+      "status": "accepted"
+    },
+    {
+      "source": "OrgA",
+      "batch": "Clarify1",
+      "version": 3,
+      "date": "2026-12-09",
+      "status": "accepted"
+    }
+  ]
+}

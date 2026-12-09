@@ -46,7 +46,7 @@ export function page(ledger:Ledger,after:number,limit:number,filter:{source?:str
 export function reportDigest(report:Intake){
   return createHash("sha256").update(JSON.stringify({
     length:report.length,digest:report.digest,read:report.read,failure:report.failure,
-    receipts:report.ledger.records(),items:report.ledger.items(),
+    receipts:report.ledger.records(),items:report.ledger.items(),names:report.ledger.names(),
   })).digest("hex");
 }
 

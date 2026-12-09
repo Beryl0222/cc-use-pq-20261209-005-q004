@@ -8,6 +8,16 @@ export function object(raw:unknown,fields:string[],at=0){
   return row;
 }
 
+export function shape(raw:unknown,required:string[],optional:string[],at=0){
+  need(raw!==null&&typeof raw==="object"&&!Array.isArray(raw),"fields",at,"需要一条登记对象");
+  const row=raw as {[name:string]:unknown};
+  const allowed=new Set([...required,...optional]);
+  const keys=Object.keys(row);
+  need(keys.every(name=>allowed.has(name))&&required.every(name=>Object.hasOwn(row,name)),
+    "fields",at,"存在缺少或未知的登记字段");
+  return row;
+}
+
 export function id(raw:unknown,name:string,at=0){
   need(typeof raw==="string"&&/^[A-Za-z][A-Za-z0-9_-]{0,47}$/.test(raw),name,at,"编号格式不正确");
   return raw;

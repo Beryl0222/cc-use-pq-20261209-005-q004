@@ -1,0 +1,156 @@
+[
+  {
+    "type": "open",
+    "batch": "CodeOpen",
+    "source": "OrgA",
+    "at": "2026-12-04",
+    "version": 1
+  },
+  {
+    "type": "sample",
+    "booth": "Main",
+    "product": "Tea",
+    "origin": "SHARE",
+    "lot": "A1",
+    "grams": 3000,
+    "labels": [
+      {
+        "locale": "zh",
+        "name": "北岭茶"
+      }
+    ]
+  },
+  {
+    "type": "sample",
+    "booth": "Adj",
+    "product": "Tea",
+    "origin": "ADJ",
+    "lot": "A2",
+    "grams": 1200,
+    "labels": [
+      {
+        "locale": "zh",
+        "name": "邻坡茶"
+      }
+    ]
+  },
+  {
+    "type": "seal",
+    "batch": "CodeOpen",
+    "expected": 2
+  },
+  {
+    "type": "open",
+    "batch": "CodeOpen",
+    "source": "OrgA",
+    "at": "2026-12-04",
+    "version": 1
+  },
+  {
+    "type": "sample",
+    "booth": "Main",
+    "product": "Tea",
+    "origin": "SHARE",
+    "lot": "A1",
+    "grams": 3000,
+    "labels": [
+      {
+        "locale": "zh",
+        "name": "北岭茶"
+      }
+    ]
+  },
+  {
+    "type": "sample",
+    "booth": "Adj",
+    "product": "Tea",
+    "origin": "ADJ",
+    "lot": "A2",
+    "grams": 1200,
+    "labels": [
+      {
+        "locale": "zh",
+        "name": "邻坡茶"
+      }
+    ]
+  },
+  {
+    "type": "seal",
+    "batch": "CodeOpen",
+    "expected": 2
+  },
+  {
+    "type": "open",
+    "batch": "CodeGuest",
+    "source": "OrgB",
+    "at": "2026-12-05",
+    "version": 1
+  },
+  {
+    "type": "sample",
+    "booth": "Guest",
+    "product": "Grain",
+    "origin": "SHARE",
+    "lot": "B1",
+    "grams": 1250,
+    "labels": [
+      {
+        "locale": "zh",
+        "name": "清溪谷"
+      }
+    ]
+  },
+  {
+    "type": "seal",
+    "batch": "CodeGuest",
+    "expected": 1
+  },
+  {
+    "type": "open",
+    "batch": "Names1",
+    "source": "OrgA",
+    "at": "2026-12-08",
+    "version": 2
+  },
+  {
+    "type": "name",
+    "id": "N-A1",
+    "source": "OrgA",
+    "code": "SHARE",
+    "locale": "en",
+    "name": "North Ridge Tea",
+    "sentence": "甲机构来件原句：SHARE 简码对应北岭茶，英文译名 North Ridge Tea，整句完整收到。"
+  },
+  {
+    "type": "name",
+    "id": "N-X",
+    "code": "SHARE",
+    "locale": "en",
+    "name": "Hill Tea",
+    "sentence": "采购台收件原句：SHARE 产区英文译名为 Hill Tea；两个机构都使用 SHARE，来源待核对。"
+  },
+  {
+    "type": "seal",
+    "batch": "Names1",
+    "expected": 2
+  },
+  {
+    "type": "open",
+    "batch": "Clarify1",
+    "source": "OrgA",
+    "at": "2026-12-09",
+    "version": 3
+  },
+  {
+    "type": "clarify",
+    "arrival": "N-X",
+    "source": "OrgB",
+    "code": "SHARE",
+    "reason": "对照原句与两家收件登记，澄清该译名来自乙机构 SHARE 对应的清溪谷登记。"
+  },
+  {
+    "type": "seal",
+    "batch": "Clarify1",
+    "expected": 1
+  }
+]

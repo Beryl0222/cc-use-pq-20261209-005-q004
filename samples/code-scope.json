@@ -1,0 +1,127 @@
+{
+  "booths": [
+    {
+      "id": "Main",
+      "hall": "North",
+      "title": "甲机构主展位",
+      "maximum": 9000
+    },
+    {
+      "id": "Adj",
+      "hall": "North",
+      "title": "相邻展位台",
+      "maximum": 6000
+    },
+    {
+      "id": "Guest",
+      "hall": "South",
+      "title": "乙机构合办台",
+      "maximum": 4000
+    }
+  ],
+  "origins": [
+    {
+      "id": "Hill",
+      "product": "Tea",
+      "names": [
+        {
+          "locale": "zh",
+          "name": "北岭茶"
+        },
+        {
+          "locale": "en",
+          "name": "Hill Tea"
+        }
+      ]
+    },
+    {
+      "id": "Brook",
+      "product": "Grain",
+      "names": [
+        {
+          "locale": "zh",
+          "name": "清溪谷"
+        },
+        {
+          "locale": "en",
+          "name": "Brook Grain"
+        }
+      ]
+    },
+    {
+      "id": "Meadow",
+      "product": "Tea",
+      "names": [
+        {
+          "locale": "zh",
+          "name": "邻坡茶"
+        },
+        {
+          "locale": "en",
+          "name": "Adjacent Meadow Tea"
+        }
+      ]
+    }
+  ],
+  "codebook": [
+    {
+      "source": "OrgA",
+      "code": "SHARE",
+      "origin": "Hill",
+      "names": [
+        {
+          "locale": "zh",
+          "name": "北岭茶"
+        }
+      ]
+    },
+    {
+      "source": "OrgB",
+      "code": "SHARE",
+      "origin": "Brook",
+      "names": [
+        {
+          "locale": "zh",
+          "name": "清溪谷"
+        }
+      ]
+    },
+    {
+      "source": "OrgA",
+      "code": "ADJ",
+      "origin": "Meadow",
+      "names": [
+        {
+          "locale": "zh",
+          "name": "邻坡茶"
+        }
+      ]
+    }
+  ],
+  "permits": [
+    {
+      "source": "OrgA",
+      "booth": "Main",
+      "origin": "Hill",
+      "from": "2026-12-01",
+      "until": "2026-12-31",
+      "maximum": 6500
+    },
+    {
+      "source": "OrgA",
+      "booth": "Adj",
+      "origin": "Meadow",
+      "from": "2026-12-01",
+      "until": "2026-12-31",
+      "maximum": 6000
+    },
+    {
+      "source": "OrgB",
+      "booth": "Guest",
+      "origin": "Brook",
+      "from": "2026-12-01",
+      "until": "2026-12-31",
+      "maximum": 3000
+    }
+  ]
+}

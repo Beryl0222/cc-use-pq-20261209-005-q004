@@ -19,6 +19,7 @@ import { language } from "./fields.js";
 import { compareSources,selectProofs } from "./crosscheck.js";
 
 import { productGroups } from "./categories.js";
+import { nameReport } from "./names.js";
 
 const commands={
   products:["request"],
@@ -49,6 +50,10 @@ const commands={
   versions:["source","first","last"],
   reconcile:["survey"],
   shelves:["survey"],
+  names:["status","source","code"],
+  translations:["status","source","code"],
+  translate:["status","source","code"],
+  translation:["status","source","code"],
 } as const;
 
 type Command=keyof typeof commands;
@@ -170,9 +175,20 @@ async function execute(command:Command,opts:Options){
     case "lot":{
       const item=ledger.get(opts.id("source"),opts.id("booth"),opts.id("lot"));
       need(item,"lot",0,"未查到该机构的样品");
-      const evidence=item.withdrawal?[item.proof,item.withdrawal.proof]:[item.proof];
-      return {item,documents:await original(file,report,evidence)};
+      const related=ledger.namesForItem(item);
+      const extraProofs=related.flatMap(row=>[row.proof,...(row.clarify?[row.clarify.proof]:[])]);
+      const evidence=[item.proof,...(item.withdrawal?[item.withdrawal.proof]:[]),...extraProofs];
+      const unique=evidence.filter((proof,index)=>evidence.findIndex(other=>
+        other.range.from===proof.range.from&&other.range.to===proof.range.to&&other.hash===proof.hash)===index);
+      return {item,names:related,documents:await original(file,report,unique)};
     }
+    case "names":
+    case "translations":
+    case "translate":
+    case "translation":
+      return nameReport(ledger.nameBookView(),{
+        status:opts.optional("status"),source:opts.optional("source"),code:opts.optional("code"),
+      });
     case "history": return audit(ledger,opts.id("booth"),day(opts.value("from")),day(opts.value("to")));
     case "receipts": return page(ledger,opts.number("after",0,4000,0),opts.number("limit",1,200,20),
       {source:opts.optional("source"),status:receiptStatus(opts.optional("status"))});

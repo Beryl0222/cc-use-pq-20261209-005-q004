@@ -1,4 +1,4 @@
-import { count,day,id,language,list,note,object,distinct } from "./fields.js";
+import { count,day,id,language,list,note,object,distinct,shape } from "./fields.js";
 import { need,type Range,type Record } from "./wire.js";
 
 export interface Label {
@@ -23,6 +23,29 @@ export interface Notice {
   reason:string;
 }
 
+/**
+ * 晚到的完整译名来件。source/code 可以缺省：缺省时按简码在机构码表中
+ * 枚举候选，出现两个及以上解释时进入 ambiguous，等待 clarify。
+ */
+export interface NameArrival {
+  type:"name";
+  id:string;
+  locale:string;
+  name:string;
+  sentence:string;
+  source:string|null;
+  code:string|null;
+}
+
+/** 现场来源澄清：把一条 ambiguous 译名钉到具体机构的具体简码登记。 */
+export interface Clarification {
+  type:"clarify";
+  arrival:string;
+  source:string;
+  code:string;
+  reason:string;
+}
+
 export interface Start {
   type:"open";
   batch:string;
@@ -37,7 +60,7 @@ export interface Close {
   expected:number;
 }
 
-export type Entry=Sample|Notice;
+export type Entry=Sample|Notice|NameArrival|Clarification;
 export type Message=Entry|Start|Close;
 
 export interface Provenance {
@@ -63,7 +86,19 @@ function labels(raw:unknown,at:number){
 export function fromRecord(record:Record):Located<Message>{
   const at=record.body.from;
   const raw=record.value as {type?:unknown} | null;
-  const type=raw?.type;
+  const declared=raw?.type;
+  const type=declared==="translate"||declared==="translation"||declared==="translation_name"
+    ? "name"
+    : declared==="clarification"||declared==="resolve"||declared==="confirm"
+      ? "clarify"
+      : declared;
+  const pick=(row:{[name:string]:unknown},keys:string[])=>{
+    for(const key of keys){
+      const value=row[key];
+      if(value!==undefined&&value!==null) return value;
+    }
+    return undefined;
+  };
   let value:Message;
   switch(type){
     case "open":{
@@ -82,6 +117,41 @@ export function fromRecord(record:Record):Located<Message>{
     case "withdraw":{
       const row=object(raw,["type","booth","lot","reason"],at);
       value={type,booth:id(row.booth,"booth",at),lot:id(row.lot,"lot",at),reason:note(row.reason,"reason",180,at)};
+      break;
+    }
+    case "name":{
+      const row=shape(raw,["type"],["id","locale","name","sentence","source","code",
+        "nameId","arrivalId","lang","translation","word","title","text","original","sourceText","quote",
+        "org","institution","shortCode","originCode","codeId","short"],at);
+      const idRaw=pick(row,["id","nameId","arrivalId"]);
+      const localeRaw=pick(row,["locale","lang"]);
+      const nameRaw=pick(row,["name","translation","word","title"]);
+      const sentenceRaw=pick(row,["sentence","text","original","sourceText","quote"]);
+      const sourceRaw=pick(row,["source","org","institution"]);
+      const codeRaw=pick(row,["code","shortCode","originCode","codeId","short"]);
+      need(typeof idRaw==="string"&&idRaw.length>0,"name_id",at,"译名来件须有编号");
+      need(typeof localeRaw==="string"&&localeRaw.length>0,"language",at,"译名来件须有语种");
+      need(typeof nameRaw==="string"&&nameRaw.trim().length>0,"name",at,"译名来件须有完整译名");
+      need(typeof sentenceRaw==="string"&&sentenceRaw.trim().length>0,"sentence",at,"译名来件须保留原句");
+      const source=sourceRaw===undefined?null:id(sourceRaw,"source",at);
+      const code=codeRaw===undefined?null:id(codeRaw,"code",at);
+      value={type:"name",id:id(idRaw,"name_id",at),locale:language(localeRaw,at),
+        name:note(nameRaw,"name",120,at),sentence:note(sentenceRaw,"sentence",500,at),source,code};
+      break;
+    }
+    case "clarify":{
+      const row=shape(raw,["type"],["source","code","reason","arrival","name","id","target","ref",
+        "note","detail","shortCode","originCode","codeId","short","org","institution"],at);
+      const target=pick(row,["arrival","target","ref","name","id"]);
+      const sourceRaw=pick(row,["source","org","institution"]);
+      const codeRaw=pick(row,["code","shortCode","originCode","codeId","short"]);
+      const reasonRaw=pick(row,["reason","note","detail"]);
+      need(typeof target==="string"&&target.length>0,"clarify_target",at,"澄清须指向一条译名来件编号");
+      need(typeof sourceRaw==="string"&&sourceRaw.length>0,"source",at,"澄清须指明机构");
+      need(typeof codeRaw==="string"&&codeRaw.length>0,"code",at,"澄清须指明机构简码");
+      need(typeof reasonRaw==="string"&&reasonRaw.trim().length>0,"reason",at,"澄清须附说明");
+      value={type:"clarify",arrival:id(target,"name_id",at),source:id(sourceRaw,"source",at),
+        code:id(codeRaw,"code",at),reason:note(reasonRaw,"reason",180,at)};
       break;
     }
     case "abandon":
@@ -121,7 +191,7 @@ export class Assembly {
     }
     const packet=this.active;
     need(packet,"open",at,"声明需要先建立批次");
-    if(value.type==="sample"||value.type==="withdraw"){
+    if(value.type==="sample"||value.type==="withdraw"||value.type==="name"||value.type==="clarify"){
       need(packet.records.length<2048,"entries",at,"批次条目超过容量");
       packet.records.push({value,proof});
       return;

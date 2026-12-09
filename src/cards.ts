@@ -2,6 +2,8 @@ import { createHash } from "node:crypto";
 import { checksum,count,day,distinct,id,language,list,object,order } from "./fields.js";
 import type { Ledger,Accepted } from "./ledger.js";
 import type { Intake } from "./input.js";
+import type { Provenance } from "./declaration.js";
+import type { Candidate } from "./codes.js";
 import { need } from "./wire.js";
 
 export interface Request {
@@ -18,16 +20,55 @@ export function request(raw:unknown):Request{
   return {name:id(row.name,"name"),date:day(row.date),locale:language(row.locale),booths:booths.sort(order)};
 }
 
-function candidate(ledger:Ledger,row:Accepted,find:Request){
+export type CardStatus="not_yet"|"withdrawn"|"expired"|"language_missing"|"translation_ambiguous"|"approved";
+
+export interface CandidateRow {
+  booth:string;
+  lot:string;
+  product:string;
+  /** 解析后的 canonical 产区登记 id（不再是全场共享的简码原值）。 */
+  origin:string;
+  /** 来件中机构自己的产区简码。 */
+  code:string;
+  grams:number;
+  source:string;
+  batch:string;
+  proof:Provenance;
+  status:CardStatus;
+  title:string|null;
+  titleKind?:"declared"|"supplement";
+  titleProof?:Provenance|null;
+  supplementId?:string|null;
+  clarifyProof?:Provenance|null;
+  blockedBy?:{id:string;sentence:string;candidates:Candidate[]};
+}
+
+function candidate(ledger:Ledger,row:Accepted,find:Request):CandidateRow{
   const sample=row.value;
-  const {booth,lot,product,origin,grams}=sample;
-  const item={booth,lot,product,origin,grams,source:row.source,batch:row.batch,proof:row.proof};
+  const {booth,lot,product,grams}=sample;
+  const resolved=ledger.scope.resolveCode(row.source,sample.origin);
+  const item={booth,lot,product,origin:resolved?.origin??sample.origin,code:sample.origin,
+    grams,source:row.source,batch:row.batch,proof:row.proof};
   if(row.when>find.date) return {...item,status:"not_yet",title:null};
   if(row.withdrawal&&row.withdrawal.when<=find.date) return {...item,status:"withdrawn",title:null};
-  if(!ledger.scope.issued(row.source,booth,origin,find.date)) return {...item,status:"expired",title:null};
-  const title=sample.labels.find(item=>item.locale===find.locale)?.name;
-  if(!title) return {...item,status:"language_missing",title:null};
-  return {...item,status:"approved",title};
+  if(!ledger.scope.issued(row.source,booth,sample.origin,find.date)) return {...item,status:"expired",title:null};
+  const declared=sample.labels.find(item=>item.locale===find.locale)?.name;
+  if(declared){
+    return {...item,status:"approved",title:declared,titleKind:"declared",
+      titleProof:row.proof,supplementId:null,clarifyProof:null};
+  }
+  const supplement=ledger.titleSupplement(row.source,sample.origin,find.locale,find.date);
+  if(supplement){
+    return {...item,status:"approved",title:supplement.name,titleKind:"supplement",
+      titleProof:supplement.entry.proof,supplementId:supplement.entry.id,
+      clarifyProof:supplement.entry.clarify?.proof??null};
+  }
+  const blocker=ledger.nameBlocker(row.source,sample.origin,find.locale,find.date);
+  if(blocker){
+    return {...item,status:"translation_ambiguous",title:null,
+      blockedBy:{id:blocker.id,sentence:blocker.sentence,candidates:blocker.candidates}};
+  }
+  return {...item,status:"language_missing",title:null};
 }
 
 export function review(ledger:Ledger,find:Request){
@@ -42,11 +83,31 @@ export function review(ledger:Ledger,find:Request){
     passing,hold:rows.filter(row=>row.status!=="approved")};
 }
 
+export interface SealCard {
+  source:string;
+  booth:string;
+  lot:string;
+  locale:string;
+  title:string;
+  titleKind:"declared"|"supplement";
+  origin:string;
+  code:string;
+  grams:number;
+  proof:Provenance;
+  titleProof:Provenance;
+  supplementId:string|null;
+  clarifyProof:Provenance|null;
+}
+
 export function sealCards(report:Intake,find:Request){
   need(!report.failure,"unsealed",0,"只有完整声明才能生成展签");
   const check=review(report.ledger,find);
-  const cards=check.passing.map(row=>({source:row.source,booth:row.booth,lot:row.lot,title:row.title,
-    origin:row.origin,grams:row.grams,proof:row.proof}));
+  const cards:SealCard[]=check.passing.map(row=>({
+    source:row.source,booth:row.booth,lot:row.lot,locale:find.locale,title:row.title??"",
+    titleKind:row.titleKind??"declared",origin:row.origin,code:row.code,grams:row.grams,
+    proof:row.proof,titleProof:row.titleProof??row.proof,
+    supplementId:row.supplementId??null,clarifyProof:row.clarifyProof??null,
+  }));
   const proof={schema:1,find,input:{digest:report.digest,len:report.length},scope:report.ledger.scope.digest,
     cards,held:check.hold.length};
   const seal=createHash("sha256").update(JSON.stringify(proof)).digest("hex");
